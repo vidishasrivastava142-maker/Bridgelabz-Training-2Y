@@ -1,0 +1,84 @@
+import java.util.*;
+
+public class magicalseed {
+
+    static int R, C;
+    static char[][] g;
+    static int[] dr = {-1, 1, 0, 0};
+    static int[] dc = {0, 0, -1, 1};
+
+    static boolean in(int r, int c) { return r >= 0 && r < R && c >= 0 && c < C; }
+    static boolean stone(int r, int c) { return g[r][c] == '#'; }
+    static boolean leaf(int r, int c) { return g[r][c] != '#' && g[r][c] != '.'; } // *, S, D
+
+    public static void main(String[] args) {
+        Scanner sc = new Scanner(System.in);
+        R = sc.nextInt(); C = sc.nextInt();
+        g = new char[R][];
+        int sr = 0, scc = 0, er = 0, ecc = 0;
+        for (int i = 0; i < R; i++) {
+            g[i] = sc.next().toCharArray();
+            for (int j = 0; j < C; j++) {
+                if (g[i][j] == 'S') { sr = i; scc = j; }
+                if (g[i][j] == 'D') { er = i; ecc = j; }
+            }
+        }
+        final int INF = Integer.MAX_VALUE;
+        int[][] dist = new int[R][C];
+        for (int[] row : dist) Arrays.fill(row, INF);
+
+        // 0-1 BFS: dist[cell] = min seeds needed so the Queen can reach that cell
+        Deque<int[]> dq = new ArrayDeque<>();
+        dist[sr][scc] = 0;
+        dq.add(new int[]{sr, scc, 0});
+
+        while (!dq.isEmpty()) {
+            int[] cur = dq.pollFirst();
+            int r = cur[0], c = cur[1], d = cur[2];
+            if (d > dist[r][c]) continue;
+
+            // free moves along existing leaves (cost 0)
+            for (int k = 0; k < 4; k++) {
+                int nr = r + dr[k], nc = c + dc[k];
+                if (in(nr, nc) && leaf(nr, nc) && dist[nr][nc] > d) {
+                    dist[nr][nc] = d;
+                    dq.addFirst(new int[]{nr, nc, d});
+                }
+            }
+
+            // plant one seed at p (any non-stone cell) whose diamond is in/adjacent to (r,c)
+            for (int i = -3; i <= 3; i++) {
+                for (int j = -3; j <= 3; j++) {
+                    if (Math.abs(i) + Math.abs(j) > 3) continue;
+                    int pr = r + i, pc = c + j;
+                    if (!in(pr, pc) || stone(pr, pc)) continue;
+
+                    // BFS inside the diamond over non-stone cells, starting from
+                    // diamond cells that are (r,c) itself or adjacent to it.
+                    ArrayDeque<int[]> q = new ArrayDeque<>();
+                    HashSet<Integer> seen = new HashSet<>();
+                    int[][] starts = {{r, c}, {r - 1, c}, {r + 1, c}, {r, c - 1}, {r, c + 1}};
+                    for (int[] s : starts) {
+                        if (in(s[0], s[1]) && !stone(s[0], s[1]) &&
+                            Math.abs(s[0] - pr) + Math.abs(s[1] - pc) <= 2 &&
+                            seen.add(s[0] * C + s[1])) q.add(s);
+                    }
+                    while (!q.isEmpty()) {
+                        int[] x = q.poll();
+                        if (dist[x[0]][x[1]] > d + 1) {
+                            dist[x[0]][x[1]] = d + 1;
+                            dq.addLast(new int[]{x[0], x[1], d + 1});
+                        }
+                        for (int k = 0; k < 4; k++) {
+                            int nr = x[0] + dr[k], nc = x[1] + dc[k];
+                            if (in(nr, nc) && !stone(nr, nc) &&
+                                Math.abs(nr - pr) + Math.abs(nc - pc) <= 2 &&
+                                seen.add(nr * C + nc)) q.add(new int[]{nr, nc});
+                        }
+                    }
+                }
+            }
+        }
+        System.out.println(dist[er][ecc] == INF ? -1 : dist[er][ecc]);
+    }
+}
